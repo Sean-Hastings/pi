@@ -170,10 +170,14 @@ function buildChatPayload(
 		}));
 	}
 
+	const samplingParams =
+		model.samplingParams || options?.samplingParams
+			? { ...model.samplingParams, ...options?.samplingParams }
+			: undefined;
 	const ollamaOptions: Record<string, unknown> = {};
 	if (options?.temperature !== undefined) ollamaOptions.temperature = options.temperature;
 	if (options?.maxTokens !== undefined) ollamaOptions.num_predict = options.maxTokens;
-	Object.assign(ollamaOptions, options?.samplingParams);
+	Object.assign(ollamaOptions, samplingParams);
 	if (Object.keys(ollamaOptions).length > 0) payload.options = ollamaOptions;
 
 	return payload;
@@ -499,21 +503,16 @@ export const stream: StreamFunction<"ollama", OllamaOptions> = (
 		};
 
 		try {
-			const samplingParams =
-				model.samplingParams || options?.samplingParams
-					? { ...model.samplingParams, ...options?.samplingParams }
-					: undefined;
-			const resolvedOptions: OllamaOptions = { ...options, samplingParams };
 			const transformedMessages = transformMessages(context.messages, model);
-			let payload = buildChatPayload(model, context, transformedMessages, resolvedOptions);
-			const nextPayload = await resolvedOptions.onPayload?.(payload, model);
+			let payload = buildChatPayload(model, context, transformedMessages, options);
+			const nextPayload = await options?.onPayload?.(payload, model);
 			if (nextPayload !== undefined) payload = nextPayload as OllamaChatPayload;
 
-			const records = await requestOllamaStream(model, payload, resolvedOptions);
+			const records = await requestOllamaStream(model, payload, options);
 			eventStream.push({ type: "start", partial: output });
 			await consumeOllamaStream(model, output, eventStream, records);
 
-			if (resolvedOptions.signal?.aborted) {
+			if (options?.signal?.aborted) {
 				throw createAbortError();
 			}
 
@@ -550,7 +549,7 @@ export const streamSimple: StreamFunction<"ollama", SimpleStreamOptions> = (
 ): AssistantMessageEventStream => {
 	return stream(model, context, {
 		...buildBaseOptions(model, context, options, options?.apiKey),
-		think: !!(model.reasoning && options?.reasoning !== undefined),
+		think: !!(model.reasoning && options?.reasoning),
 		toolChoice: options?.toolChoice,
 	});
 };
