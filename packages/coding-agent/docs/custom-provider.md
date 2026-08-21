@@ -222,6 +222,7 @@ The `api` field determines which streaming implementation is used:
 
 | API | Use for |
 |-----|---------|
+| `ollama` | Ollama native `/api/chat` |
 | `anthropic-messages` | Anthropic Claude API and compatibles |
 | `openai-completions` | OpenAI Chat Completions API and compatibles |
 | `openai-responses` | OpenAI Responses API |

@@ -87,7 +87,8 @@ Unified LLM API with provider collections, automatic auth resolution, token and 
 - **Kimi For Coding** (Moonshot AI subscription endpoint, uses Anthropic-compatible API)
 - **Qwen Token Plan** (separate Individual and existing catalogs, with a separate China provider)
 - **Xiaomi MiMo** (defaults to API billing endpoint, with separate Token Plan providers for `cn`/`ams`/`sgp` regions)
-- **Any OpenAI-compatible API**: Ollama, vLLM, LM Studio, etc.
+- **Ollama** (native `/api/chat` via `api: "ollama"`)
+- **Any OpenAI-compatible API**: vLLM, LM Studio, etc.
 
 ## Installation
 
@@ -999,14 +1000,14 @@ The callback is supported by `stream`, `complete`, `streamSimple`, and `complete
 
 ```typescript
 import { createModels, createProvider, envApiKeyAuth, type Model } from '@earendil-works/pi-ai';
-import { openAICompletionsApi } from '@earendil-works/pi-ai/api/openai-completions.lazy';
+import { ollamaApi } from '@earendil-works/pi-ai/api/ollama.lazy';
 
-const ollamaModel: Model<'openai-completions'> = {
+const ollamaModel: Model<'ollama'> = {
   id: 'llama-3.1-8b',
   name: 'Llama 3.1 8B (Ollama)',
-  api: 'openai-completions',
+  api: 'ollama',
   provider: 'ollama',
-  baseUrl: 'http://localhost:11434/v1',
+  baseUrl: 'http://localhost:11434',
   reasoning: false,
   input: ['text'],
   cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
@@ -1017,11 +1018,11 @@ const ollamaModel: Model<'openai-completions'> = {
 const ollama = createProvider({
   id: 'ollama',
   name: 'Ollama',
-  baseUrl: 'http://localhost:11434/v1',
+  baseUrl: 'http://localhost:11434',
   // Every provider declares auth; keyless local servers resolve as configured with no key.
   auth: { apiKey: { name: 'Ollama', resolve: async () => ({ auth: {} }) } },
   models: [ollamaModel],
-  api: openAICompletionsApi(),
+  api: ollamaApi(),
 });
 
 const models = createModels();
@@ -1029,6 +1030,8 @@ models.setProvider(ollama);
 
 await models.complete(models.getModel('ollama', 'llama-3.1-8b')!, context);
 ```
+
+In `models.json`, the same native shape applies: `"baseUrl": "http://localhost:11434"`, `"api": "ollama"`, and a placeholder `"apiKey"`. See the coding-agent [models.md](../coding-agent/docs/models.md) guide.
 
 For providers with real keys, `envApiKeyAuth(displayName, envVars)` gives the standard behavior (stored credential wins, then the first set env var):
 
@@ -1103,35 +1106,26 @@ Use `models.refresh({ providers: ['openrouter'] })` to restrict work to selected
 
 Custom models can carry `headers` (e.g. proxies behind bot detection) and `compat` flags. `Models.getAuth(model)` includes those model headers, and stream methods merge them before explicit request headers and `transformHeaders`. See [OpenAI Compatibility Settings](#openai-compatibility-settings).
 
-Some OpenAI-compatible servers do not understand the `developer` role used for reasoning-capable models. For those providers, set `compat.supportsDeveloperRole` to `false` so the system prompt is sent as a `system` message instead. If the server also does not support `reasoning_effort`, set `compat.supportsReasoningEffort` to `false` too. This commonly applies to Ollama, vLLM, SGLang, and similar OpenAI-compatible servers.
+Some OpenAI-compatible servers do not understand the `developer` role used for reasoning-capable models. For those providers, set `compat.supportsDeveloperRole` to `false` so the system prompt is sent as a `system` message instead. If the server also does not support `reasoning_effort`, set `compat.supportsReasoningEffort` to `false` too. This commonly applies to vLLM, SGLang, and similar OpenAI-compatible servers — not native Ollama (`api: "ollama"`).
 
-Use model-level `thinkingLevelMap` to describe model-specific thinking controls. Keys are pi thinking levels (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`). Missing standard levels through `high` use provider defaults; `xhigh` and `max` are opt-in and require a non-null map entry. String values are sent to the provider, `null` marks a level unsupported, and maps may skip levels.
+For Ollama reasoning models, use native `api: "ollama"` with `"reasoning": true`. pi maps any enabled thinking level to Ollama's boolean `think: true`; `--thinking off` omits reasoning and sends `think: false`. There is no granular effort mapping on the native API.
 
 ```typescript
-const ollamaReasoningModel: Model<'openai-completions'> = {
-  id: 'gpt-oss:20b',
-  name: 'GPT-OSS 20B (Ollama)',
-  api: 'openai-completions',
+const ollamaReasoningModel: Model<'ollama'> = {
+  id: 'qwen3.8:27b-mlx',
+  name: 'Qwen3.8 27B (Ollama)',
+  api: 'ollama',
   provider: 'ollama',
-  baseUrl: 'http://localhost:11434/v1',
+  baseUrl: 'http://localhost:11434',
   reasoning: true,
   input: ['text'],
   cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
   contextWindow: 131072,
   maxTokens: 32000,
-  thinkingLevelMap: {
-    minimal: null,
-    low: null,
-    medium: null,
-    high: 'high',
-    xhigh: null,
-  },
-  compat: {
-    supportsDeveloperRole: false,
-    supportsReasoningEffort: false,
-  }
 };
 ```
+
+Use model-level `thinkingLevelMap` on APIs that expose per-level provider values (OpenAI-compatible, Anthropic, Google, etc.). Keys are pi thinking levels (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`). Missing standard levels through `high` use provider defaults; `xhigh` and `max` are opt-in and require a non-null map entry. String values are sent to the provider, `null` marks a level unsupported, and maps may skip levels.
 
 ### Calling API Implementations Directly
 
@@ -1159,6 +1153,7 @@ Built-in API implementations live under `./api/<api-id>`:
 | `google-generative-ai` | `GoogleOptions` |
 | `google-vertex` | `GoogleVertexOptions` |
 | `mistral-conversations` | `MistralOptions` |
+| `ollama` | `OllamaOptions` |
 | `bedrock-converse-stream` | `BedrockOptions` |
 
 Importing an implementation module loads its SDK. The `./api/<id>.lazy` wrappers (used by the provider factories) defer that load to the first request when the runtime or bundler supports dynamic import chunking. Legacy raw API subpaths from older releases (`./anthropic`, `./google`, `./mistral`, `./openai-completions`, ...) were removed; use `@earendil-works/pi-ai/api/<api-id>`.

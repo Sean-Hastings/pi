@@ -16,14 +16,14 @@ Add custom providers and models (Ollama, vLLM, LM Studio, proxies) via `~/.pi/ag
 
 ## Minimal Example
 
-For local models (Ollama, LM Studio, vLLM), only `id` is required per model:
+For Ollama, use the native API with the server root URL (no `/v1` suffix). Only `id` is required per model:
 
 ```json
 {
   "providers": {
     "ollama": {
-      "baseUrl": "http://localhost:11434/v1",
-      "api": "openai-completions",
+      "baseUrl": "http://localhost:11434",
+      "api": "ollama",
       "apiKey": "ollama",
       "models": [
         { "id": "llama3.1:8b" },
@@ -34,19 +34,21 @@ For local models (Ollama, LM Studio, vLLM), only `id` is required per model:
 }
 ```
 
-The `apiKey` value is a placeholder because Ollama ignores it. pi still treats models as requiring auth before they appear in `/model`, so keyless local servers should keep a dummy value, save a key for that provider with `/login`, or pass `--api-key` when selecting the model.
+The `apiKey` value is a placeholder because Ollama ignores it. pi still treats models as requiring auth before they appear in `/model`, so keyless local servers should keep a dummy value, save a key for that provider with `/login`, or pass `--api-key` when selecting the model. Set `"reasoning": true` on models that support Ollama's native `think` toggle; pi maps enabled thinking levels to `think: true` and `--thinking off` to `think: false`.
+
+For other local servers (LM Studio, vLLM), use `openai-completions` with a `/v1` base URL (see [OpenAI Compatibility](#openai-compatibility)).
 
 Some OpenAI-compatible servers do not understand the `developer` role used for reasoning-capable models. For those providers, set `compat.supportsDeveloperRole` to `false` so pi sends the system prompt as a `system` message instead. If the server also does not support `reasoning_effort`, set `compat.supportsReasoningEffort` to `false` too.
 
-You can set `compat` at the provider level to apply to all models, or at the model level to override a specific model. This commonly applies to Ollama, vLLM, SGLang, and similar OpenAI-compatible servers.
+You can set `compat` at the provider level to apply to all models, or at the model level to override a specific model. This commonly applies to vLLM, LM Studio, SGLang, and similar OpenAI-compatible servers — not the native `ollama` API above.
 
 ```json
 {
   "providers": {
-    "ollama": {
-      "baseUrl": "http://localhost:11434/v1",
+    "vllm": {
+      "baseUrl": "http://localhost:8000/v1",
       "api": "openai-completions",
-      "apiKey": "ollama",
+      "apiKey": "vllm",
       "compat": {
         "supportsDeveloperRole": false,
         "supportsReasoningEffort": false
@@ -62,17 +64,19 @@ You can set `compat` at the provider level to apply to all models, or at the mod
 }
 ```
 
+Legacy: Ollama's OpenAI-compatible `/v1` surface can still use `openai-completions` with `/v1` base URL and `compat` as above; prefer native `api: "ollama"` for thinking blocks and tools.
+
 ## Full Example
 
-Override defaults when you need specific values:
+Override defaults when you need specific values (OpenAI-compatible local server):
 
 ```json
 {
   "providers": {
-    "ollama": {
-      "baseUrl": "http://localhost:11434/v1",
+    "lm-studio": {
+      "baseUrl": "http://localhost:1234/v1",
       "api": "openai-completions",
-      "apiKey": "ollama",
+      "apiKey": "lm-studio",
       "models": [
         {
           "id": "llama3.1:8b",
@@ -122,6 +126,7 @@ The `baseUrl` is required when adding custom models to the `google-generative-ai
 
 | API | Description |
 |-----|-------------|
+| `ollama` | Ollama native `/api/chat` (local or remote Ollama servers) |
 | `openai-completions` | OpenAI Chat Completions (most compatible) |
 | `openai-responses` | OpenAI Responses API |
 | `anthropic-messages` | Anthropic Messages API |
@@ -252,7 +257,7 @@ Current behavior:
 }
 ```
 
-Only OpenAI-compatible APIs apply it (`openai-completions`, `openai-responses`, `azure-openai-responses`); other APIs ignore it. Keys override pi's named request fields (for example a `temperature` key here beats the request-level temperature), so prefer it as the single source of sampling truth for a model. In `modelOverrides`, `samplingParams` merges per key with the base model's value.
+OpenAI-compatible APIs (`openai-completions`, `openai-responses`, `azure-openai-responses`) and `ollama` apply it (Ollama forwards keys into native `options`). Other APIs ignore it. Keys override pi's named request fields (for example a `temperature` key here beats the request-level temperature), so prefer it as the single source of sampling truth for a model. In `modelOverrides`, `samplingParams` merges per key with the base model's value.
 
 A constant thinking-token cap can go here too, but it will not follow `thinkingBudgets` or leave room for the answer. Prefer `compat.thinkingTokenBudgetField` (or the `supportsThinkingTokenBudget` alias) for that.
 

@@ -66,7 +66,7 @@ function getRetryDelayMs(error: ProviderError, retryIndex: number, maxRetryDelay
 	return exponentialDelay * (1 - Math.random() * 0.25);
 }
 
-function createAbortError(): Error {
+export function createAbortError(): Error {
 	const error = new Error("Request aborted");
 	error.name = "AbortError";
 	return error;
