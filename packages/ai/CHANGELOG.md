@@ -8,6 +8,7 @@
 
 ### Added
 
+- Added native Ollama API (`ollama`) for `/api/chat` streaming with thinking blocks, tools, and usage mapping.
 - Added provider-neutral `toolChoice` support to simple stream requests.
 - Added China-specific ZAI Coding Plan models, including GLM-4.6V vision support, and API-equivalent usage cost estimates for models with published PAYG prices ([#8220](https://github.com/earendil-works/pi/issues/8220)).
 

@@ -5,6 +5,7 @@ import type { BedrockOptions } from "./api/bedrock-converse-stream.ts";
 import type { GoogleOptions } from "./api/google-generative-ai.ts";
 import type { GoogleVertexOptions } from "./api/google-vertex.ts";
 import type { MistralOptions } from "./api/mistral-conversations.ts";
+import type { OllamaOptions } from "./api/ollama.ts";
 import type { OpenAICodexResponsesOptions } from "./api/openai-codex-responses.ts";
 import type { OpenAICompletionsOptions } from "./api/openai-completions.ts";
 import type { OpenAIResponsesOptions } from "./api/openai-responses.ts";
@@ -24,7 +25,8 @@ export type KnownApi =
 	| "bedrock-converse-stream"
 	| "google-generative-ai"
 	| "google-vertex"
-	| "pi-messages";
+	| "pi-messages"
+	| "ollama";
 
 export type Api = KnownApi | (string & {});
 
@@ -188,7 +190,8 @@ export interface StreamOptions extends ProviderRequestOptions<Model<Api>> {
 	 * fields, so keys here override them. Lets custom OpenAI-compatible servers (llama.cpp, vLLM,
 	 * SGLang, ...) receive parameters pi does not model, e.g. `top_p`, `top_k`, `min_p`,
 	 * `repetition_penalty`. Merged over `Model.samplingParams` per key. Only applied by
-	 * OpenAI-compatible adapters (completions, responses, Azure responses); other APIs ignore it.
+	 * OpenAI-compatible adapters (completions, responses, Azure responses) and Ollama native
+	 * `options`; other APIs ignore it.
 	 */
 	samplingParams?: Record<string, unknown>;
 	maxTokens?: number;
@@ -251,6 +254,7 @@ export interface ApiOptionsMap {
 	"mistral-conversations": MistralOptions;
 	"bedrock-converse-stream": BedrockOptions;
 	"pi-messages": PiMessagesOptions;
+	ollama: OllamaOptions;
 }
 
 /**
